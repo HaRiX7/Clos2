@@ -1,0 +1,86 @@
+name: Build DX9 Triangle
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Windows compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686
+
+      - name: Write the source code
+        run: |
+          cat > main.c <<'SRC'
+          #include <windows.h>
+          #include <d3d9.h>
+          #include <math.h>
+
+          typedef struct { float x, y, z, rhw; DWORD color; } Vertex;
+          #define FVF (D3DFVF_XYZRHW | D3DFVF_DIFFUSE)
+
+          static LRESULT CALLBACK WndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+              if (m == WM_DESTROY || (m == WM_KEYDOWN && wp == VK_ESCAPE)) {
+                  PostQuitMessage(0);
+                  return 0;
+              }
+              return DefWindowProcA(w, m, wp, lp);
+          }
+
+          int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
+              WNDCLASSA wc = {0};
+              wc.lpfnWndProc = WndProc;
+              wc.hInstance = inst;
+              wc.lpszClassName = "tri";
+              RegisterClassA(&wc);
+              HWND win = CreateWindowA("tri", "My first DX9 program", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                       0, 0, 800, 600, NULL, NULL, inst, NULL);
+
+              IDirect3D9 *d3d = Direct3DCreate9(D3D_SDK_VERSION);
+              if (!d3d) return 1;
+              D3DPRESENT_PARAMETERS pp = {0};
+              pp.Windowed = TRUE;
+              pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+              IDirect3DDevice9 *dev;
+              if (FAILED(IDirect3D9_CreateDevice(d3d, D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, win,
+                      D3DCREATE_SOFTWARE_VERTEXPROCESSING, &pp, &dev))) {
+                  MessageBoxA(win, "Could not start Direct3D 9", "Error", MB_OK);
+                  return 1;
+              }
+
+              MSG msg = {0};
+              while (msg.message != WM_QUIT) {
+                  if (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+                      TranslateMessage(&msg);
+                      DispatchMessageA(&msg);
+                      continue;
+                  }
+                  float t = GetTickCount() / 1000.0f;
+                  Vertex v[3];
+                  DWORD colors[3] = {0xffff0000, 0xff00ff00, 0xff0000ff};
+                  for (int i = 0; i < 3; i++) {
+                      float a = t + i * 2.0944f;   /* 120 degrees apart */
+                      v[i] = (Vertex){400 + 200 * cosf(a), 300 + 200 * sinf(a), 0.5f, 1.0f, colors[i]};
+                  }
+                  IDirect3DDevice9_Clear(dev, 0, NULL, D3DCLEAR_TARGET, 0xff101020, 1.0f, 0);
+                  if (SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+                      IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+                      IDirect3DDevice9_SetFVF(dev, FVF);
+                      IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLELIST, 1, v, sizeof(Vertex));
+                      IDirect3DDevice9_EndScene(dev);
+                  }
+                  IDirect3DDevice9_Present(dev, NULL, NULL, NULL, NULL);
+                  Sleep(16);
+              }
+              IDirect3DDevice9_Release(dev);
+              IDirect3D9_Release(d3d);
+              return 0;
+          }
+          SRC
+
+      - name: Compile
+        run: i686-w64-mingw32-gcc main.c -O2 -static -mwindows -o triangle.exe -ld3d9
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dx9-triangle
+          path: triangle.exe
