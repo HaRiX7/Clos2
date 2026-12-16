@@ -1,0 +1,249 @@
+# Put this in your own GitHub repository as .github/workflows/build-los2.yml
+name: Build LoS2 Launcher
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Get Winlator source (pinned commit)
+        run: |
+          git clone https://github.com/brunodev85/winlator-app.git app-src
+          cd app-src
+          git checkout a030f552f452158a2db64fdb32b490fa19c0b48d
+          git submodule update --init --recursive
+
+      - name: Install Android build tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Rename the app
+        working-directory: app-src
+        run: |
+          F=app/src/main/res/values/strings.xml
+          sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">LoS2 Launcher</string>|' "$F"
+          grep -q 'LoS2 Launcher' "$F"   # stop here if the name was not changed
+
+      - name: Build APK
+        working-directory: app-src
+        run: bash ./gradlew assembleDebug
+
+      - name: Add the Lords of Shadow 2 touch layout
+        run: |
+          mkdir -p extras
+          cat > extras/LordsOfShadow2.icp <<'ICP'
+          {
+            "id": 100,
+            "name": "Lords of Shadow 2",
+            "cursorSpeed": 1,
+            "elements": [
+              {
+                "type": "STICK",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_W",
+                  "KEY_D",
+                  "KEY_S",
+                  "KEY_A"
+                ],
+                "scale": 1.3,
+                "x": 0.12,
+                "y": 0.72,
+                "toggleSwitch": false,
+                "text": "",
+                "iconId": 0
+              },
+              {
+                "type": "TRACKPAD",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "MOUSE_MOVE_UP",
+                  "MOUSE_MOVE_RIGHT",
+                  "MOUSE_MOVE_DOWN",
+                  "MOUSE_MOVE_LEFT"
+                ],
+                "scale": 1.2,
+                "x": 0.62,
+                "y": 0.72,
+                "toggleSwitch": false,
+                "text": "",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "MOUSE_LEFT_BUTTON",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.8,
+                "y": 0.7,
+                "toggleSwitch": false,
+                "text": "LMB",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "MOUSE_RIGHT_BUTTON",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.9,
+                "y": 0.56,
+                "toggleSwitch": false,
+                "text": "RMB",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_SPACE",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.9,
+                "y": 0.84,
+                "toggleSwitch": false,
+                "text": "SPACE",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_E",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.8,
+                "y": 0.44,
+                "toggleSwitch": false,
+                "text": "E",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_Q",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.7,
+                "y": 0.5,
+                "toggleSwitch": false,
+                "text": "Q",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_F",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.9,
+                "y": 0.34,
+                "toggleSwitch": false,
+                "text": "F",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_SHIFT_L",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.26,
+                "y": 0.54,
+                "toggleSwitch": false,
+                "text": "SHIFT",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_CTRL_L",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.26,
+                "y": 0.86,
+                "toggleSwitch": false,
+                "text": "CTRL",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_TAB",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.42,
+                "y": 0.08,
+                "toggleSwitch": false,
+                "text": "TAB",
+                "iconId": 0
+              },
+              {
+                "type": "BUTTON",
+                "shape": "CIRCLE",
+                "bindings": [
+                  "KEY_ESC",
+                  "NONE",
+                  "NONE",
+                  "NONE"
+                ],
+                "scale": 1.0,
+                "x": 0.56,
+                "y": 0.08,
+                "toggleSwitch": false,
+                "text": "ESC",
+                "iconId": 0
+              }
+            ]
+          }
+          ICP
+          python3 -m json.tool extras/LordsOfShadow2.icp > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LoS2-Launcher-apk
+          path: |
+            app-src/app/build/outputs/apk/debug/*.apk
+            extras/LordsOfShadow2.icp
+          if-no-files-found: error
